@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Call Status</title>
+</head>
+<body>
+
+<h2>Extension 1002</h2>
+
+<div id="statuss">
+    Waiting...
+</div>
+
+
+<h2>Live Call Dashboard</h2>
+
+<table border="1" id="callsTable">
+
+    <thead>
+        <tr>
+            <th>Caller</th>
+            <th>Callee</th>
+            <th>Status</th>
+            <th>Duration</th>
+            <th>Hold Time</th>
+            <th>Held By</th>
+        </tr>
+    </thead>
+
+    <tbody id="callsBody">
+
+    </tbody>
+
+</table>
+
+
+
+<script>
+
+const ws = new WebSocket(
+    "ws://93.127.131.122:8765"
+);
+
+ws.onopen = function() {
+    console.log("Connected");
+};
+
+ws.onmessage = function(event){
+
+    const data = JSON.parse(event.data);
+
+    const rowId = "row_" + data.linkedid;
+
+    let row = document.getElementById(rowId);
+
+    let color = "";
+
+    switch(data.status){
+
+        case "Trying":
+            color = "orange";
+            break;
+
+        case "Ringing":
+            color = "blue";
+            break;
+
+        case "Answered":
+            color = "green";
+            break;
+
+        case "Hold":
+            color = "gold";
+            break;
+
+        case "Hangup":
+            color = "red";
+            break;
+    }
+
+    if(!row){
+
+        row = document.createElement("tr");
+
+        row.id = rowId;
+
+        row.innerHTML = `
+            <td class="caller"></td>
+            <td class="callee"></td>
+            <td class="status"></td>
+            <td class="duration"></td>
+            <td class="hold_duration"></td>
+            <td class="held_by"></td>
+        `;
+
+        document
+            .getElementById("callsBody")
+            .appendChild(row);
+    }
+
+    row.querySelector(".caller").innerHTML =
+        data.caller || "";
+
+    row.querySelector(".callee").innerHTML =
+        data.callee || "";
+
+    row.querySelector(".status").innerHTML =
+        data.status || "";
+
+    row.querySelector(".status").style.color =
+        color;
+
+    row.querySelector(".duration").innerHTML =
+        data.duration || 0;
+
+    row.querySelector(".hold_duration").innerHTML =
+        data.hold_duration || 0;
+
+    row.querySelector(".held_by").innerHTML =
+        data.held_by || "";
+
+    if(data.status === "Hangup"){
+
+        setTimeout(() => {
+
+            const r =
+                document.getElementById(rowId);
+
+            if(r){
+                r.remove();
+            }
+
+        }, 3000);
+    }
+};ws.onclose = function() {
+    console.log("Disconnected");
+};
+
+</script>
+
+</body>
+</html>

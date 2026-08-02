@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asterisk Live Calls Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e8e8e8;
+            flex-wrap: wrap;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            color: #1a73e8;
+            font-weight: 600;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-dot.connected {
+            background: #4caf50;
+        }
+
+        .status-dot.disconnected {
+            background: #f44336;
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            background: #f8f9fa;
+            padding: 12px 20px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #1a73e8;
+        }
+
+        .stat-value.total-calls {
+            color: #1a73e8;
+        }
+
+        .stat-value.ringing-calls {
+            color: #ff9800;
+        }
+
+        .stat-value.answered-calls {
+            color: #4caf50;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        thead {
+            background: #f8f9fa;
+            border-bottom: 2px solid #e8e8e8;
+        }
+
+        thead th {
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            color: #555;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid #e8e8e8;
+            transition: background-color 0.3s;
+        }
+
+        tbody tr:hover {
+            background-color: #f5f7fa;
+        }
+
+        tbody td {
+            padding: 12px 16px;
+            vertical-align: middle;
+        }
+
+        .call-row.ringing {
+            background-color: #fff3e0;
+        }
+
+        .call-row.ringing:hover {
+            background-color: #ffe0b2;
+        }
+
+        .call-row.answered {
+            background-color: #e8f5e9;
+        }
+
+        .call-row.answered:hover {
+            background-color: #c8e6c9;
+        }
+
+        .call-row.removing {
+            animation: fadeOut 0.5s forwards;
+        }
+
+        @keyframes fadeOut {
+            to {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+        }
+
+        .state-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            display: inline-block;
+        }
+
+        .state-badge.ring {
+            background: #ff9800;
+            color: #fff;
+        }
+
+        .state-badge.up {
+            background: #4caf50;
+            color: #fff;
+        }
+
+        .state-badge.down {
+            background: #f44336;
+            color: #fff;
+        }
+
+        .state-badge.default {
+            background: #9e9e9e;
+            color: #fff;
+        }
+
+        .direction-badge {
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+            display: inline-block;
+        }
+
+        .direction-badge.inbound {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .direction-badge.outbound {
+            background: #fce4ec;
+            color: #c62828;
+        }
+
+        .direction-badge.internal {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state svg {
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+
+        .empty-state h3 {
+            font-weight: 400;
+            font-size: 18px;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+
+            .stats {
+                gap: 15px;
+            }
+
+            .stat-item {
+                flex: 1 1 calc(33% - 15px);
+                min-width: 120px;
+            }
+
+            .header-controls {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            table {
+                font-size: 12px;
+            }
+
+            thead th,
+            tbody td {
+                padding: 8px 10px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .stats {
+                flex-direction: column;
+            }
+
+            .stat-item {
+                flex: 1 1 auto;
+            }
+
+            .table-container {
+                overflow-x: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📞 Live Calls Dashboard</h1>
+            <div class="header-controls">
+                <div class="status">
+                    <span class="status-dot disconnected" id="statusDot"></span>
+                    <span id="statusText">Disconnected</span>
+                </div>
+                <button onclick="reconnectWebSocket()" style="padding: 6px 16px; border: none; background: #1a73e8; color: #fff; border-radius: 4px; cursor: pointer; font-size: 13px;">
+                    Reconnect
+                </button>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-item">
+                <span class="stat-label">Total Calls</span>
+                <span class="stat-value total-calls" id="totalCalls">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Ringing</span>
+                <span class="stat-value ringing-calls" id="ringingCalls">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Answered</span>
+                <span class="stat-value answered-calls" id="answeredCalls">0</span>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Caller</th>
+                        <th>Destination</th>
+                        <th>Channel</th>
+                        <th>State</th>
+                        <th>Direction</th>
+                        <th>Duration</th>
+                    </tr>
+                </thead>
+                <tbody id="callsBody">
+                    <tr>
+                        <td colspan="6">
+                            <div class="empty-state">
+                                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                                    <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.362 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.574 2.81.7A2 2 0 0122 16.92z"/>
+                                </svg>
+                                <h3>No active calls</h3>
+                                <p style="color: #bbb; margin-top: 10px;">Waiting for calls to appear...</p>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // WebSocket configuration
+        const WS_URL = 'ws://93.127.131.122:8765';
+        let ws = null;
+        let reconnectAttempts = 0;
+        const MAX_RECONNECT_ATTEMPTS = 10;
+        const RECONNECT_DELAY = 3000;
+        let callData = {};
+        let updateInterval = null;
+
+        // DOM elements
+        const callsBody = document.getElementById('callsBody');
+        const totalCallsEl = document.getElementById('totalCalls');
+        const ringingCallsEl = document.getElementById('ringingCalls');
+        const answeredCallsEl = document.getElementById('answeredCalls');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+
+        // Connect to WebSocket
+        function connectWebSocket() {
+            try {
+                ws = new WebSocket(WS_URL);
+                
+                ws.onopen = function() {
+                    console.log('WebSocket connected');
+                    statusDot.className = 'status-dot connected';
+                    statusText.textContent = 'Connected';
+                    reconnectAttempts = 0;
+                    
+                    // Start duration update interval
+                    if (updateInterval) {
+                        clearInterval(updateInterval);
+                    }
+                    updateInterval = setInterval(updateDurations, 1000);
+                };
+
+                ws.onmessage = function(event) {
+                    try {
+                        const data = JSON.parse(event.data);
+                        handleWebSocketMessage(data);
+                    } catch (e) {
+                        console.error('Error parsing WebSocket message:', e);
+                    }
+                };
+
+                ws.onclose = function() {
+                    console.log('WebSocket disconnected');
+                    statusDot.className = 'status-dot disconnected';
+                    statusText.textContent = 'Disconnected';
+                    
+                    if (updateInterval) {
+                        clearInterval(updateInterval);
+                        updateInterval = null;
+                    }
+                    
+                    // Attempt to reconnect
+                    attemptReconnect();
+                };
+
+                ws.onerror = function(error) {
+                    console.error('WebSocket error:', error);
+                    // Close connection to trigger reconnection
+                    ws.close();
+                };
+            } catch (e) {
+                console.error('Error creating WebSocket:', e);
+                attemptReconnect();
+            }
+        }
+
+        // Reconnect logic
+        function attemptReconnect() {
+            if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                reconnectAttempts++;
+                const delay = RECONNECT_DELAY * Math.min(reconnectAttempts, 5);
+                console.log(`Attempting to reconnect in ${delay}ms (attempt ${reconnectAttempts})`);
+                setTimeout(connectWebSocket, delay);
+            } else {
+                console.error('Max reconnection attempts reached');
+                statusText.textContent = 'Failed to connect';
+            }
+        }
+
+        // Manual reconnect
+        function reconnectWebSocket() {
+            if (ws) {
+                ws.close();
+            }
+            reconnectAttempts = 0;
+            connectWebSocket();
+        }
+
+        // Handle WebSocket messages
+        function handleWebSocketMessage(data) {
+            if (data.event === 'update') {
+                updateCallData(data.calls);
+            }
+        }
+
+        // Update call data
+        function updateCallData(calls) {
+            const newCallData = {};
+            calls.forEach(call => {
+                newCallData[call.uniqueid] = call;
+            });
+            
+            // Find removed calls
+            const removedIds = [];
+            for (const id in callData) {
+                if (!newCallData[id]) {
+                    removedIds.push(id);
+                }
+            }
+            
+            callData = newCallData;
+            renderTable(removedIds);
+            updateStats();
+        }
+
+        // Render table
+        function renderTable(removedIds) {
+            const callIds = Object.keys(callData);
+            
+            if (callIds.length === 0) {
+                callsBody.innerHTML = `
+                    <tr>
+                        <td colspan="6">
+                            <div class="empty-state">
+                                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                                    <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.362 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.574 2.81.7A2 2 0 0122 16.92z"/>
+                                </svg>
+                                <h3>No active calls</h3>
+                                <p style="color: #bbb; margin-top: 10px;">Waiting for calls to appear...</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            // Handle removed calls with animation
+            if (removedIds && removedIds.length > 0) {
+                removedIds.forEach(id => {
+                    const row = document.querySelector(`tr[data-call-id="${id}"]`);
+                    if (row) {
+                        row.classList.add('removing');
+                        setTimeout(() => {
+                            if (row.parentNode) {
+                                row.remove();
+                            }
+                        }, 500);
+                    }
+                });
+            }
+
+            // Update existing or add new rows
+            let hasRows = false;
+            callIds.forEach((id, index) => {
+                const call = callData[id];
+                const existingRow = document.querySelector(`tr[data-call-id="${id}"]`);
+                
+                if (existingRow) {
+                    // Update existing row
+                    updateRow(existingRow, call);
+                } else {
+                    // Create new row
+                    const row = createRow(call);
+                    callsBody.appendChild(row);
+                }
+                hasRows = true;
+            });
+
+            // Remove rows for calls that don't exist anymore (if not animated)
+            if (!removedIds || removedIds.length === 0) {
+                const rows = callsBody.querySelectorAll('tr');
+                rows.forEach(row => {
+                    const callId = row.dataset.callId;
+                    if (callId && !callData[callId]) {
+                        row.remove();
+                    }
+                });
+            }
+        }
+
+        // Create a new row
+        function createRow(call) {
+            const tr = document.createElement('tr');
+            tr.dataset.callId = call.uniqueid;
+            tr.className = getRowClass(call.state);
+            
+            const stateBadge = getStateBadge(call.state);
+            const directionBadge = getDirectionBadge(call.direction);
+            
+            tr.innerHTML = `
+                <td>${escapeHtml(call.caller)}</td>
+                <td>${escapeHtml(call.destination)}</td>
+                <td>${escapeHtml(call.channel)}</td>
+                <td>${stateBadge}</td>
+                <td>${directionBadge}</td>
+                <td class="duration-${call.uniqueid}">${formatDuration(call.duration || 0)}</td>
+            `;
+            
+            return tr;
+        }
+
+        // Update an existing row
+        function updateRow(row, call) {
+            row.className = getRowClass(call.state);
+            
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 6) {
+                cells[0].textContent = call.caller;
+                cells[1].textContent = call.destination;
+                cells[2].textContent = call.channel;
+                cells[3].innerHTML = getStateBadge(call.state);
+                cells[4].innerHTML = getDirectionBadge(call.direction);
+                cells[5].className = `duration-${call.uniqueid}`;
+                cells[5].textContent = formatDuration(call.duration || 0);
+            }
+        }
+
+        // Get row class based on state
+        function getRowClass(state) {
+            const stateLower = state ? state.toLowerCase() : '';
+            if (stateLower === 'ringing' || stateLower === 'ring') {
+                return 'call-row ringing';
+            } else if (stateLower === 'up') {
+                return 'call-row answered';
+            }
+            return 'call-row';
+        }
+
+        // Get state badge HTML
+        function getStateBadge(state) {
+            const stateLower = state ? state.toLowerCase() : '';
+            let className = 'default';
+            let label = state || 'Unknown';
+            
+            if (stateLower === 'ringing' || stateLower === 'ring') {
+                className = 'ring';
+                label = 'Ringing';
+            } else if (stateLower === 'up') {
+                className = 'up';
+                label = 'Answered';
+            } else if (stateLower === 'down' || stateLower === 'hangup') {
+                className = 'down';
+                label = 'Hung Up';
+            }
+            
+            return `<span class="state-badge ${className}">${label}</span>`;
+        }
+
+        // Get direction badge HTML
+        function getDirectionBadge(direction) {
+            let className = 'internal';
+            let label = direction || 'Internal';
+            
+            if (direction === 'inbound') {
+                className = 'inbound';
+                label = '📥 Inbound';
+            } else if (direction === 'outbound') {
+                className = 'outbound';
+                label = '📤 Outbound';
+            } else {
+                label = '↔ Internal';
+            }
+            
+            return `<span class="direction-badge ${className}">${label}</span>`;
+        }
+
+        // Update durations every second
+        function updateDurations() {
+            const now = Date.now();
+            for (const id in callData) {
+                const call = callData[id];
+                if (call.duration !== undefined) {
+                    const durationEl = document.querySelector(`.duration-${id}`);
+                    if (durationEl) {
+                        // Increment duration if call is active
+                        if (call.state && call.state.toLowerCase() === 'up') {
+                            call.duration = (call.duration || 0) + 1;
+                            durationEl.textContent = formatDuration(call.duration);
+                        } else {
+                            durationEl.textContent = formatDuration(call.duration || 0);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Update statistics
+        function updateStats() {
+            const calls = Object.values(callData);
+            const total = calls.length;
+            const ringing = calls.filter(c => c.state && c.state.toLowerCase() === 'ringing').length;
+            const answered = calls.filter(c => c.state && c.state.toLowerCase() === 'up').length;
+            
+            totalCallsEl.textContent = total;
+            ringingCallsEl.textContent = ringing;
+            answeredCallsEl.textContent = answered;
+        }
+
+        // Format duration
+        function formatDuration(seconds) {
+            if (!seconds || seconds < 0) return '00:00:00';
+            
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            const secs = Math.floor(seconds % 60);
+            
+            if (hours > 0) {
+                return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+            return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Initialize connection when page loads
+        window.addEventListener('DOMContentLoaded', function() {
+            connectWebSocket();
+        });
+
+        // Clean up on page unload
+        window.addEventListener('beforeunload', function() {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+            }
+            if (ws) {
+                ws.close();
+            }
+        });
+    </script>
+</body>
+</html>
